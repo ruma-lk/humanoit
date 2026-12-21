@@ -12,7 +12,10 @@ services:
       PORT: "8080"
       HUMANOIT_CHARACTER_ROOT: /private/character
       HUMANOIT_CHARACTER_SOURCE: ${HUMANOIT_CHARACTER_SOURCE:-}
+      HUMANOIT_LIBRARY_SOURCE: ${HUMANOIT_LIBRARY_SOURCE:-}
     volumes:
       - character-runtime:/private/character
+      - library-runtime:/private/library
 volumes:
   character-runtime:
+  library-runtime:
