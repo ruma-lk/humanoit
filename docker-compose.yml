@@ -1,0 +1,15 @@
+services:
+  humanoit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    pull_policy: build
+    restart: unless-stopped
+    ports:
+      - "${HUMANOIT_BIND_ADDRESS:-127.0.0.1}:${HUMANOIT_HOST_PORT:-8095}:8080"
+    environment:
+      HUMANOIT_WEB_HOST: 0.0.0.0
+      PORT: "8080"
+      HUMANOIT_CHARACTER_ROOT: /private/character
+    volumes:
+      - /opt/humanoit/character:/private/character:ro

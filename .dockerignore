@@ -1,0 +1,14 @@
+.git
+node_modules
+output
+dist
+.env
+.env.*
+!.env.example
+PrivateAssets
+**/PrivateAssets
+private
+storage
+tmp
+*.pem
+*.key
