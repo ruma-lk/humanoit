@@ -1,3 +1,5 @@
+import {resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {Server} from '@modelcontextprotocol/sdk/server/index.js'
 import {CallToolRequestSchema,ListToolsRequestSchema,ListResourcesRequestSchema,ReadResourceRequestSchema,
@@ -11,23 +13,28 @@ import {hairBrief} from '../src/automation/hair-guidance.js'
 import {createBridge} from './bridge.mjs'
 import {pairedEditor} from './paired-editor.mjs'
 
-const catalog=discovery(()=>{
-  server.sendToolListChanged().catch(()=>{})
-  server.sendResourceListChanged().catch(()=>{})
-})
-const bridge=createBridge(process.argv[2],undefined,catalog)
-const guide=await readFile(new URL('./SKILL.md',import.meta.url),'utf8')
-const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'))
-const server=new Server({name:'humanoit',version},{instructions:guide,capabilities:{
-  tools:{listChanged:true},resources:{listChanged:true},prompts:{}
-}})
-// A copied profile identifies this editor's configuration across restarts.
-// Existing hosts configured with only an origin retain their own client name.
-server.oninitialized=()=>{
-  const profile=process.argv[3]
-  const client=profile&&/^--profile=[0-9a-f-]{36}$/.test(profile)?profile:server.getClientVersion()?.name
-  if(client)bridge.restore(pairedEditor(process.argv[2],client))?.catch(()=>{})
-}
+export function mcpRuntime(origin,{hosted=false}={}){
+  const servers=new Set()
+  const catalog=discovery(()=>{
+    for(const server of servers){
+      server.sendToolListChanged().catch(()=>{})
+      server.sendResourceListChanged().catch(()=>{})
+    }
+  })
+  const bridge=createBridge(origin,undefined,catalog,{hosted})
+  if(hosted)bridge.restore(pairedEditor(origin,'hosted-single-user'))?.catch(()=>{})
+  async function createServer(){
+    const guide=await readFile(new URL('./SKILL.md',import.meta.url),'utf8')
+    const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'))
+    const server=new Server({name:'humanoit',version},{instructions:guide,capabilities:{
+      tools:{listChanged:true},resources:{listChanged:true},prompts:{}
+    }})
+    servers.add(server)
+    if(!hosted)server.oninitialized=()=>{
+      const profile=process.argv[3]
+      const client=profile&&/^--profile=[0-9a-f-]{36}$/.test(profile)?profile:server.getClientVersion()?.name
+      if(client)bridge.restore(pairedEditor(origin,client))?.catch(()=>{})
+    }
 // The bundled guides and schemas support offline discovery before pairing.
 // Once connected, prefer the authenticated tab's current read-only catalog.
 function guideNames(){
@@ -73,7 +80,7 @@ server.setRequestHandler(CallToolRequestSchema,async({params:{name,arguments:inp
     let response
     if(name===pair.name){
       const {code,port}=pairInput.parse(input)
-      await bridge.pair(code,signal,port)
+      await bridge.pair(code,signal,hosted?undefined:port)
       await catalog.ready
       response={connected:true,...(bridge.sessionOnly&&{
         warning:'The local MCP server could not save this pairing. Keep this process running and check that Humanoit can write to its application data folder.'
@@ -85,6 +92,14 @@ server.setRequestHandler(CallToolRequestSchema,async({params:{name,arguments:inp
     return {content,structuredContent:result}
   }catch(e){return {isError:true,content:[{type:'text',text:e.message}]}}
 })
-process.stdin.once('end',()=>bridge.close())
-server.onclose=()=>bridge.close()
-await server.connect(new StdioServerTransport())
+    server.onclose=()=>{servers.delete(server);if(!hosted)bridge.close()}
+    return server
+  }
+  return {createServer,bridge}
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const runtime=mcpRuntime(process.argv[2])
+  const server=await runtime.createServer()
+  process.stdin.once('end',()=>runtime.bridge.close())
+  await server.connect(new StdioServerTransport())
+}

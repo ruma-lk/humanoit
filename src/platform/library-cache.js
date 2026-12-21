@@ -60,7 +60,7 @@ export function createLibraryReader({open=()=>caches.open(cacheName),request=fet
     }catch{/* Browser storage may be disabled. */}
     const finish=notify(title)
     try{
-      const response=await request(path,{mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(90000)})
+      const response=await request(path,{mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(90000)})
       const data=await verified(response,pin)
       if(!data)throw Error('Library file failed verification.')
       try{await cache?.put(path,new Response(data))}catch{/* Quota exhaustion must not interrupt editing. */}

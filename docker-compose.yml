@@ -10,12 +10,20 @@ services:
     environment:
       HUMANOIT_WEB_HOST: 0.0.0.0
       PORT: "8080"
+      HUMANOIT_HOSTED: ${HUMANOIT_HOSTED:-0}
+      HUMANOIT_EDITOR_ORIGIN: ${HUMANOIT_EDITOR_ORIGIN:-}
+      HUMANOIT_WEB_PASSWORD: ${HUMANOIT_WEB_PASSWORD:-}
+      HUMANOIT_MCP_TOKEN: ${HUMANOIT_MCP_TOKEN:-}
+      HUMANOIT_HOME: /private/home
+      XDG_CONFIG_HOME: /private/home/config
       HUMANOIT_CHARACTER_ROOT: /private/character
       HUMANOIT_CHARACTER_SOURCE: ${HUMANOIT_CHARACTER_SOURCE:-}
       HUMANOIT_LIBRARY_SOURCE: ${HUMANOIT_LIBRARY_SOURCE:-}
     volumes:
       - character-runtime:/private/character
       - library-runtime:/private/library
+      - companion-home:/private/home
 volumes:
   character-runtime:
   library-runtime:
+  companion-home:

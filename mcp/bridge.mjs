@@ -11,7 +11,7 @@ export function editorOrigin(value){
 
 // Closing a process suspends its link. Only an explicit editor disconnect
 // revokes it. A command sent before the connection broke is never replayed.
-export function createBridge(origin,defaultPort=port,discovery){
+export function createBridge(origin,defaultPort=port,discovery,{hosted=false}={}){
   // Discovery has a separate correlation ID so it never queues or replays
   // commands during reconnect. Its reply is authenticated like any other.
   let liveTools
@@ -41,8 +41,8 @@ export function createBridge(origin,defaultPort=port,discovery){
     unavailable=undefined
     return new Promise((resolve,reject)=>{
       const server=listener=new WebSocketServer({
-        host:'127.0.0.1',port:listenPort,path:endpoint,maxPayload:maxOutput,perMessageDeflate:false,
-        verifyClient:({req})=>req.headers.origin===origin&&req.headers.host==='127.0.0.1:'+listenPort&&
+        ...(hosted?{noServer:true}:{host:'127.0.0.1',port:listenPort}),path:endpoint,maxPayload:maxOutput,perMessageDeflate:false,
+        verifyClient:({req})=>req.headers.origin===origin&&(hosted||req.headers.host==='127.0.0.1:'+listenPort)&&
           req.url===endpoint&&!server.clients.size&&!peer
       })
       suspended=resume
@@ -57,6 +57,13 @@ export function createBridge(origin,defaultPort=port,discovery){
       }}
       if(resume)pairing.finish()
       let previousNonce
+      const heartbeat=hosted?setInterval(()=>{
+        for(const socket of server.clients){
+          if(socket.alive===false)socket.terminate()
+          else {socket.alive=false;socket.ping()}
+        }
+      },25000):null
+      server.once('close',()=>clearInterval(heartbeat))
       server.once('close',()=>{code=null})
       server.on('error',error=>{
         if(server!==listener)return
@@ -67,6 +74,8 @@ export function createBridge(origin,defaultPort=port,discovery){
       })
       server.on('connection',socket=>{
         let expected,next,nonce,catalogId,checking=false
+        socket.alive=true
+        socket.on('pong',()=>{socket.alive=true})
         // An old tab without the current proof cannot revoke the paired
         // editor, replace its secret, or occupy the listener indefinitely.
         const deadline=suspended?setTimeout(()=>socket.terminate(),10000):null
@@ -211,5 +220,10 @@ export function createBridge(origin,defaultPort=port,discovery){
       }
     })
   }
-  return {pair,call,close,restore,get sessionOnly(){return sessionOnly}}
+  function upgrade(req,socket,head){
+    if(!hosted||!listener||req.url!==endpoint||req.headers.origin!==origin||peer||listener.clients.size)return socket.destroy()
+    const server=listener
+    server.handleUpgrade(req,socket,head,ws=>server.emit('connection',ws,req))
+  }
+  return {pair,call,close,restore,upgrade,get sessionOnly(){return sessionOnly}}
 }

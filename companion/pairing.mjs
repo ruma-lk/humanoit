@@ -117,7 +117,7 @@ export function readyPage(res){
 <p>Keep Humanoit Companion running while using native features. You can close this tab.</p>`)
 }
 
-export function connectPage(res,query,origins,grants){
+export function connectPage(res,query,origins,grants,hostedOrigin){
   const origin=query.get('origin'),nonce=query.get('nonce')
   const remember=grants.supportsRemember&&query.get('remember')==='1'
   if(query.size!==(remember?3:2)||!origins.has(origin)||!uuid.test(nonce))return res.writeHead(400).end()
@@ -144,7 +144,7 @@ allow.onclick=async event=>{
   allow.disabled=true
   try{
     if(editor.closed)return retry()
-    const response=await fetch('/v1/approve',{method:'POST',credentials:'omit',redirect:'error',
+    const response=await fetch('${hostedOrigin?'/hosted-companion':''}/v1/approve',{method:'POST',credentials:'${hostedOrigin?'same-origin':'omit'}',redirect:'error',
       headers:{'X-Humanoit-Approval':'${challenge}'}})
     if(!response.ok)return retry()
     const {token}=await response.json()
