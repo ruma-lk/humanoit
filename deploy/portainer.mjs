@@ -31,5 +31,9 @@ if(root){
     console.warn('Approved character manifest missing; interface-only mode.')
   }
 }
+if(process.env.HUMANOIT_LIBRARY_SOURCE){
+  const {libraryFiles}=await import('./library-files.mjs')
+  download={...download,library:await libraryFiles('/private/library',process.env.HUMANOIT_LIBRARY_SOURCE)}
+}
 const server=webServer(download)
 server.listen(Number(process.env.PORT||8080),process.env.HUMANOIT_WEB_HOST||'0.0.0.0')
