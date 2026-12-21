@@ -71,7 +71,7 @@ function dispatch(services,req,res,host){
   return services(req,res)
 }
 
-export function createCompanion({origins,capabilities,services,port=5868,grantFile,grants:shared,updates}){
+export function createCompanion({origins,capabilities,services,port=5868,grantFile,grants:shared,updates,hostedOrigin}){
   const allowed=new Set(origins.map(editorOrigin))
   const grants=shared??pairing(grantFile)
   let updating=false,lastAttempt=0
@@ -95,12 +95,12 @@ export function createCompanion({origins,capabilities,services,port=5868,grantFi
     if(method==='GET'&&url==='/')return readyPage(res)
     if(method==='GET'&&url.startsWith('/connect?')){
       if(headers['sec-fetch-dest']&&headers['sec-fetch-dest']!=='document')return denied()
-      return connectPage(res,new URLSearchParams(url.slice('/connect?'.length)),allowed,grants)
+      return connectPage(res,new URLSearchParams(url.slice('/connect?'.length)),allowed,grants,hostedOrigin)
     }
     // Only the companion's own approval page can redeem a one-time challenge.
     // This route never receives CORS headers or accepts a requested origin.
     if(method==='POST'&&url==='/v1/approve'){
-      if(origin!=='http://'+host||headers['sec-fetch-site']&&headers['sec-fetch-site']!=='same-origin')return denied()
+      if(origin!==(hostedOrigin||'http://'+host)||headers['sec-fetch-site']&&headers['sec-fetch-site']!=='same-origin')return denied()
       const token=grants.approve(headers['x-humanoit-approval'])
       return token?json(res,200,{token}):denied()
     }

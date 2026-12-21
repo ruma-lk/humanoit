@@ -7,7 +7,8 @@ import {companionAccess} from './companion-access.js'
 import {accessNotice} from '../../app/companion-access.js'
 import {newGrant,validGrant,loadGrant,saveGrant,forgetGrant,rememberPreference} from './companion-grant.js'
 
-const base='http://127.0.0.1:5868'
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=humanoit-hosted]')
+const base=hosted?location.origin+'/hosted-companion':'http://127.0.0.1:5868'
 const features={
   packages:[null,companionPurpose],
   connection:[null,companionPurpose],
@@ -37,6 +38,7 @@ function lastBackend(key){
 }
 
 async function installer(){
+  if(hosted)return {platform:'server',hosted:true}
   const os=navigator.userAgentData?.platform||navigator.platform
   const platform=/mac/i.test(os)?'macos':/win/i.test(os)?'windows':/linux/i.test(os)?'linux':'unknown'
   try{
@@ -58,7 +60,7 @@ function approve(signal,remember,offline){
   const popup=window.open('about:blank',nonce,'popup,width=490,height=515')
   if(!popup)throw Error('Allow pop-ups for this editor and choose Connect again.')
   popup.document.title='Humanoit Companion'
-  popup.document.body.textContent='Looking for Humanoit Companion on this computer…'
+  popup.document.body.textContent=hosted?'Connecting to hosted Humanoit Companion…':'Looking for Humanoit Companion on this computer…'
   return new Promise((resolve,reject)=>{
     let done=false
     function finish(grant,reason){
@@ -72,7 +74,7 @@ function approve(signal,remember,offline){
       else reject(Error(reason||'Connection was not approved. Check that Companion is running and try again.'))
     }
     function receive(event){
-      if(event.origin!==base||event.source!==popup||event.data?.type!=='humanoit-connected'||
+      if(event.origin!==(hosted?location.origin:base)||event.source!==popup||event.data?.type!=='humanoit-connected'||
         event.data.nonce!==nonce||!/^[-\w]{43}$/.test(event.data.token))return
       finish(newGrant(event.data.token,query.has('remember')))
     }
@@ -96,14 +98,14 @@ function approve(signal,remember,offline){
 const send=(path,token,options={})=>{
   const headers=new Headers(options.headers)
   if(token)headers.set('Authorization','Bearer '+token)
-  return fetch(base+path,{...options,headers,credentials:'omit',mode:'cors',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'})
+  return fetch(base+path,{...options,headers,credentials:hosted?'same-origin':'omit',mode:'cors',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'})
 }
 
 export function createConnection(){
   let grant,services={},pending,session=new AbortController()
   let remember=rememberPreference(),restoring,supportsRemember=false
-  const access=companionAccess(signal=>send('/v1/status',null,{signal}))
-  const offline=()=>access.unknown?
+  const access=companionAccess(signal=>send('/v1/status',null,{signal}),hosted)
+  const offline=()=>hosted?'Check the hosted Companion service in Portainer.':access.unknown?
     'Check that Companion is running. In Chrome, open the site controls beside the address and allow Apps on device or Local network access.':
     'Check that Companion is running on this computer.'
   const checked=new Map()

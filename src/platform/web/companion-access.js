@@ -1,11 +1,11 @@
 // Chrome calls access to 127.0.0.1 “Apps on device”. The separate
 // local-network permission covers other devices and cannot tell us this.
-export function companionAccess(probe){
+export function companionAccess(probe,hosted=false){
   const events=new EventTarget()
   let status,state,checking
   // Loopback previews do not cross an address space boundary. Chrome
   // can still report "prompt" there even though no prompt is possible.
-  const local=typeof location==='undefined'||/^(?:127(?:\.\d+){3}|\[::1\]|(?:.*\.)?localhost)$/i.test(location.hostname)
+  const local=hosted||typeof location==='undefined'||/^(?:127(?:\.\d+){3}|\[::1\]|(?:.*\.)?localhost)$/i.test(location.hostname)
   function update(){
     if(state===status.state)return
     state=status.state

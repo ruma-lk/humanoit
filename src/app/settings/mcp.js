@@ -2,6 +2,7 @@ import {web} from '../../platform/host.js'
 import {mcpLauncher} from '../../platform/companion.js'
 import {attr,button,div,h,icon,info,span,toggle} from '../ui.js'
 
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=humanoit-hosted]')
 const skillURL='https://github.com/azakhary/humanoit/blob/dev/mcp/SKILL.md'
 
 function skillRow(){
@@ -99,9 +100,9 @@ export function mcpPage(session,handoff){
   manual.oncopy=()=>{
     if(manual.value&&manual.selectionStart===0&&manual.selectionEnd===manual.value.length)handoff?.copied()
   }
-  const retry=info('Start pairing with the copied instructions and allow local network access in your browser. Check that the assistant is using the port shown above.')
+  const retry=info(hosted?'Keep this tab open and check that the reverse proxy supports WebSockets.':'Start pairing with the copied instructions and allow local network access in your browser. Check that the assistant is using the port shown above.')
   const pair=div('mcp-pair',h('h3','','Pair your assistant'),
-    info('Paste the instructions into an MCP client on this computer. The one-time code expires in five minutes. Only share it with a trusted assistant.'),
+    info(hosted?'Configure the remote MCP endpoint and Bearer token first. The one-time code expires in five minutes; saved pairings reconnect automatically.':'Paste the instructions into an MCP client on this computer. The one-time code expires in five minutes. Only share it with a trusted assistant.'),
     handoff&&info('Includes the wizard build request and one-time pairing code. Allow editor control and viewport captures to work with your references.'),
     copy,manual,message,retry)
   const savedTitle=h('h3'),savedDetails=info('')
@@ -127,7 +128,7 @@ export function mcpPage(session,handoff){
     control.row,capture.row,files.row,
     info('Open the same project and start the same local assistant to reconnect automatically. Disable MCP to revoke access. Close Settings to allow edits.'))
   function refresh(){
-    connection.textContent='Local connection'+(session.enabled?' · Port '+session.port:'')
+    connection.textContent=hosted?'Hosted connection · '+location.host:'Local connection'+(session.enabled?' · Port '+session.port:'')
     status.textContent=session.status
     status.classList.toggle('error',session.retrying||!session.enabled&&session.status!=='Off')
     control.input.checked=session.control

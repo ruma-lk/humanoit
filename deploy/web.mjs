@@ -14,7 +14,7 @@ const types={'.js':'text/javascript','.zip':'application/zip','.html':'text/html
   '.json':'application/json','.txt':'text/plain; charset=utf-8','.png':'image/png','.webp':'image/webp',
   '.jpg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.svg':'image/svg+xml'}
 
-export function webServer(download,coffeeOptions,usageOptions){
+export function webServer(download,coffeeOptions,usageOptions,hosted){
   const coffee=coffeeRoutes(coffeeOptions)
   let usage
   try{usage=usageRoutes(usageOptions)}
@@ -48,7 +48,7 @@ export function webServer(download,coffeeOptions,usageOptions){
           return res.writeHead(502,{'Cache-Control':'no-store'}).end()
         }
         res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':item.bytes,
-          'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'})
+          'Cache-Control':hosted?'private, no-store':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'})
         if(req.method==='HEAD')return res.end()
         return await pipeline(upstream.body,res)
       }
@@ -63,14 +63,16 @@ export function webServer(download,coffeeOptions,usageOptions){
         return res.writeHead(404).end()
       const meta=await stat(file)
       if(!meta.isFile())return res.writeHead(404).end()
+      const html=hosted&&extname(file)==='.html'?Buffer.from((await readFile(file,'utf8')).replace('</head>','<meta name="humanoit-hosted" content="1"></head>')):null
       res.writeHead(200,{
         'Content-Type':types[extname(file)]||'application/octet-stream',
-        'Content-Length':meta.size,
-        'Cache-Control':key.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache',
+        'Content-Length':html?.length??meta.size,
+        'Cache-Control':hosted?'private, no-store':key.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
-        'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' data: blob: http://127.0.0.1:5868 ws://127.0.0.1:5867 ws://127.0.0.1:15867 ws://127.0.0.1:25867"
+        'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' data: blob: http://127.0.0.1:5868 ws://127.0.0.1:5867 ws://127.0.0.1:15867 ws://127.0.0.1:25867"+(hosted?" "+hosted.origin.replace(/^https:/,"wss:"):"")
       })
       if(req.method==='HEAD')return res.end()
+      if(html)return res.end(html)
       await pipeline(createReadStream(file),res)
     }catch{
       if(!res.headersSent)res.writeHead(404).end()

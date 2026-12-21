@@ -55,10 +55,16 @@ export async function capabilities(key){
   return key?native:{...services,...native}
 }
 
-export function companionServer({origins:allowed=origins(),port=5868,grants,updates}={}){
+export function companionServer({origins:allowed=origins(),port=5868,grants,updates,hostedOrigin}={}){
   const handlers=[]
   const grantFile=humanoitPaths().connections
-  const server=createCompanion({origins:allowed,port,capabilities,services,grantFile,grants,updates})
+  const hostedCapabilities=async key=>{
+    const mcp={available:true,api:1,backend:'http',port:5867,url:hostedOrigin+'/mcp'}
+    if(key==='mcp')return {mcp}
+    const current=await capabilities(key)
+    return key?current:{...current,mcp}
+  }
+  const server=createCompanion({origins:allowed,port,capabilities:hostedOrigin?hostedCapabilities:capabilities,services,grantFile,grants,updates,hostedOrigin})
   // Adapt only the mount-prefix convention used by our local middleware.
   // The companion validates the exact route and origin before dispatch.
   const middlewares={use(prefix,handler){

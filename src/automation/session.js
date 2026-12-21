@@ -5,6 +5,7 @@ import {forgetKey,preference,preferences,remember,rememberKey,restoreKey} from '
 import {web} from '../platform/host.js'
 import {currentCompanion,ensureCompanion} from '../platform/companion.js'
 
+const hosted=typeof document!=='undefined'&&!!document.querySelector('meta[name=humanoit-hosted]')
 const duration=5*60_000
 const devServer=typeof __HUMANOIT_DEV_MCP__==='undefined'?null:__HUMANOIT_DEV_MCP__
 export function editorSession(ctx){
@@ -157,7 +158,7 @@ export function editorSession(ctx){
     if(session!==active)return
     if(!session.key&&Date.now()>=session.until)return expire(session)
     let socket
-    try{socket=session.socket=new WebSocket('ws://127.0.0.1:'+session.port+endpoint)}
+    try{socket=session.socket=new WebSocket(hosted?'wss://'+location.host+endpoint:'ws://127.0.0.1:'+session.port+endpoint)}
     catch{return update('Local connections are blocked in this browser.')}
     const nonce=crypto.randomUUID()
     const current=()=>active===session&&session.socket===socket
@@ -368,6 +369,7 @@ export function editorSession(ctx){
   }
   function launchLine(){
     const {launcher,profile,link}=active
+    if(hosted)return 'Use the configured Humanoit remote MCP Streamable HTTP endpoint '+location.origin+'/mcp with your separately configured Bearer token'
     const server=launcher?.command?launcher:devServer
     const args=profile?['--profile='+link]:[]
     return server?'Use the Humanoit MCP stdio server for this editor with this exact configuration '+
@@ -395,7 +397,7 @@ export function editorSession(ctx){
     async pairingLine(){
       if(!active)return ''
       if(active.key)return launchLine()+
-        '. Use one server with this exact configuration'+(active.profile?', including --profile': ' and the original client name')+
+        '. Use one server with this exact configuration'+(hosted?'':active.profile?', including --profile': ' and the original client name')+
         '. Call humanoit_inspect and allow automatic reconnection. If the server reports no saved pairing with this configuration, ask me to click “Renew pairing and copy” in AI assistant settings once. Only call humanoit_pair with fresh instructions. Keep the current wizard and never replay a command.'
       if(active.pending||active.code&&Date.now()>=active.until)expire(active)
       if(!active.code){
@@ -417,7 +419,7 @@ export function editorSession(ctx){
       await session.storing
       if(active!==session||!session.code)throw Error('Pairing changed. Copy the current instructions again.')
       return launchLine()+
-        ' on this computer. Read humanoit://guide, call humanoit_pair with code '+active.code+
+        (hosted?'. Read humanoit://guide, call humanoit_pair with code ':' on this computer. Read humanoit://guide, call humanoit_pair with code ')+active.code+
         (active.launcher||active.port!==port?' and port '+active.port:'')+
         ', then call humanoit_inspect. Continue any task I supplied immediately, including a wizard build. '+
         'If I only requested a connection, confirm it without editing. Never save the pairing code.'

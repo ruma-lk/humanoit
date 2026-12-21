@@ -67,7 +67,7 @@ export function commandPanel(install,{onCopy,update=false}={}){
 }
 
 let serial=0
-export function showCompanion({feature,platform,install,connect,watch,signal,remember,returning=false,setRemember,startup=false,access}){
+export function showCompanion({feature,platform,install,connect,watch,signal,remember,returning=false,setRemember,startup=false,access,hosted=false}){
   if(signal?.aborted)return Promise.resolve(false)
   return new Promise(resolve=>{
     let stop,done=false,busy=false,copied=false,showInstall=false,status={},failure='',instructions=''
@@ -80,7 +80,7 @@ export function showCompanion({feature,platform,install,connect,watch,signal,rem
     const heading=h('h3',startup?'companion-required':'')
     const description=info('')
     const intro=attr(div('companion-intro',heading,description),{id})
-    const restartText=install?'Humanoit can’t reach Companion. Use either option below to start your installed copy.':
+    const restartText=hosted?'Check the hosted Companion service in Portainer.':install?'Humanoit can’t reach Companion. Use either option below to start your installed copy.':
       'Humanoit can’t reach Companion. Use the restart command from your original terminal window.'
     const builds=commandPanel(install,{onCopy(){
       copied=true
@@ -143,11 +143,11 @@ export function showCompanion({feature,platform,install,connect,watch,signal,rem
       }
       builds.classList.toggle('recovering',recovery)
       // Cloth setup restarts Companion. Keep the instructions visible during the restart.
-      if(missing)instructions=setup(feature.key,platform)
+      if(missing)instructions=hosted?'Install the required authorized runtime on the server, then check again.':setup(feature.key,platform)
       const focusConnect=builds.contains(document.activeElement)
       const canExpand=needsAccess||running&&!status.connected
       if(!canExpand)showInstall=false
-      builds.hidden=!!((running||needsAccess)&&!showInstall||instructions)
+      builds.hidden=hosted||!!((running||needsAccess)&&!showInstall||instructions)
       reinstall.hidden=!install||!canExpand||busy||!!instructions
       reinstall.setAttribute('aria-expanded',String(showInstall))
       const toggleLabel=showInstall?'Hide install options':'Show install options'
