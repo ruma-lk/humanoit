@@ -4,6 +4,10 @@ import {webServer} from './web.mjs'
 import {characterHost} from './character.mjs'
 
 const root=process.env.HUMANOIT_CHARACTER_ROOT
+if(root&&process.env.HUMANOIT_CHARACTER_SOURCE){
+  const {installCharacter}=await import('./install-character.mjs')
+  await installCharacter(root,process.env.HUMANOIT_CHARACTER_SOURCE)
+}
 let download
 if(root){
   let manifest
